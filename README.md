@@ -37,16 +37,20 @@ the Breeder only executes it.
 | GET, DELETE | `/api/populations/:id` | population with its distribution |
 | PUT | `/api/populations/:id/distribution` | `{ "<species id>": percent }`, two decimals max, sum 100 |
 | GET | `/api/populations/:id/snapshot` | what the Breeder sees |
+| GET | `/api/stats` | statistics from the site Worker (`/natsel/stats`): `?population&from&to&dim&group&goal`; hourly aggregates, allele leaderboard, species totals, daily series |
+| GET | `/api/history` | all history events, newest first (`?limit`, max 1000) |
 
 ### KV snapshot (`population:<id>`)
 
 ```json
 { "population": "default", "version": 3, "published_at": "…",
-  "species": [ { "id": "sp-33b978f5", "share_bp": 9000, "dna": "hero.cta=0;hero.headline=0" } ] }
+  "species": [ { "id": "sp-33b978f5", "name": "landing-a", "share_bp": 9000, "dna": "hero.cta=0;hero.headline=0" } ],
+  "genes": { "hero.cta": ["Why your project needs it", "See why it works"] } }
 ```
 
 `share_bp` is in basis points (10000 = 100%); `dna` is the unsigned payload, the Breeder signs it.
-Species with a zero share are left out.
+Species with a zero share are left out. `name` and `genes` (allele labels) are display data for the site's
+public /lab/ page; the Breeder ignores them.
 
 ## Development
 
@@ -65,9 +69,13 @@ npx wrangler secret put PANEL_LOGIN
 npx wrangler secret put PANEL_PASSWORD
 npx wrangler secret put SESSION_SECRET   # e.g. the output of: openssl rand -base64 32
 npx wrangler secret put API_TOKEN        # optional, for scripts
+npx wrangler secret put STATS_TOKEN      # the same value as the site Worker's STATS_TOKEN (Statistics tab)
 npm run migrate:remote
 npm run deploy
 ```
+
+The Statistics tab reads the site Worker `natsel` over the service binding `SITE`; locally set `STATS_URL`
+to the site's `wrangler dev` (see `.dev.vars.example`).
 
 Optional Cloudflare Access: set `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` of the Access application; it then
 replaces the password and the token. With nothing configured the Worker refuses every request.

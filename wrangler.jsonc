@@ -13,6 +13,8 @@
     // Shared with the Breeder (TASK-70.8): it reads `population:<id>` keys.
     { "binding": "DISTRIBUTIONS", "id": "58e5ae8dc1dc4863a4d46590bc669962" }
   ],
+  // The site Worker: GET /api/stats reads its /natsel/stats over this binding (secret STATS_TOKEN, same value as there).
+  "services": [{ "binding": "SITE", "service": "natsel" }],
   "vars": {
     // Optional Cloudflare Access (team.cloudflareaccess.com + AUD tag); when set, it replaces the API_TOKEN secret.
     "ACCESS_TEAM_DOMAIN": "",

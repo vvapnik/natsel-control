@@ -1,5 +1,7 @@
 // natsel control panel. Sign-in: POST /api/login sets an HttpOnly session cookie.
-// Screens (hash routes): #populations, #pool, #species.
+// Screens (hash routes): #populations, #pool, #species, #stats.
+
+import { onRerender, statsView } from './stats.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -317,7 +319,14 @@ function newSpeciesForm(genes, live) {
 
 // ---------- shell ----------
 
-const VIEWS = { populations: populationsView, pool: poolView, species: speciesView };
+const VIEWS = {
+  populations: populationsView,
+  pool: poolView,
+  species: speciesView,
+  stats: () => statsView({ h, api, load, speciesLabel, alleleChip }),
+};
+onRerender(() => render());
+// Charts are drawn in a fixed viewBox and scale with their card; nothing to redo on resize.
 
 async function render() {
   const key = location.hash.slice(1).split('/')[0] || 'populations';

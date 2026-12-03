@@ -67,7 +67,15 @@ async function getPopulation(db, id) {
 
 async function publish(env, populationId) {
   const p = await getPopulation(env.DB, populationId);
-  const snap = snapshot(p, p.distribution, await genotypes(env.DB, { liveOnly: false }));
+  const [gt, genes, { results: named }] = await Promise.all([
+    genotypes(env.DB, { liveOnly: false }),
+    liveGenes(env.DB),
+    env.DB.prepare("SELECT id, name FROM species WHERE name IS NOT NULL AND name != ''").all(),
+  ]);
+  const snap = snapshot(p, p.distribution, gt, {
+    names: Object.fromEntries(named.map((s) => [s.id, s.name])),
+    genes: Object.fromEntries(genes.map((g) => [g.name, g.labels])),
+  });
   await env.DISTRIBUTIONS.put(`population:${p.id}`, JSON.stringify(snap));
   return snap;
 }
@@ -297,6 +305,35 @@ async function setDistribution(env, id, request, actor) {
   return ok(await publish(env, id));
 }
 
+// ---------- statistics (TASK-70.11) ----------
+
+const STATS_PARAMS = ['population', 'from', 'to', 'dim', 'group', 'goal'];
+
+/**
+ * GET /api/stats: the site Worker's /natsel/stats (hourly aggregates in its D1), fetched over the service binding
+ * SITE, or STATS_URL when there is no binding (local dev). The STATS_TOKEN secret never reaches the browser.
+ */
+async function stats(env, url) {
+  if (!env.STATS_TOKEN || (!env.SITE && !env.STATS_URL)) throw new HttpError(503, 'statistics are not configured');
+  const target = new URL(env.STATS_URL || 'https://natsel.vapnik.de/natsel/stats');
+  for (const k of STATS_PARAMS) {
+    const v = url.searchParams.get(k);
+    if (v) target.searchParams.set(k, v);
+  }
+  const request = new Request(target, { headers: { Authorization: `Bearer ${env.STATS_TOKEN}` } });
+  const res = await (env.SITE && !env.STATS_URL ? env.SITE.fetch(request) : fetch(request));
+  const data = await res.json().catch(() => ({ error: `site answered ${res.status}` }));
+  if (!res.ok) throw new HttpError(res.status === 400 ? 400 : 502, data.error ?? 'statistics unavailable');
+  return ok(data);
+}
+
+/** GET /api/history?limit=200: newest first, for the panel's timeline of births, extinctions and distributions. */
+async function allHistory(env, url) {
+  const limit = Math.min(1000, Math.max(1, Number(url.searchParams.get('limit')) || 200));
+  const { results } = await env.DB.prepare('SELECT * FROM history ORDER BY id DESC LIMIT ?').bind(limit).all();
+  return ok(results.map((r) => ({ ...r, detail: JSON.parse(r.detail || '{}') })));
+}
+
 // ---------- router ----------
 
 async function route(request, env) {
@@ -310,6 +347,8 @@ async function route(request, env) {
 
   if (res === 'me' && !id && m === 'GET') return ok({ login: actor });
   if (res === 'pool' && !id && m === 'GET') return pool(env);
+  if (res === 'stats' && !id && m === 'GET') return stats(env, url);
+  if (res === 'history' && !id && m === 'GET') return allHistory(env, url);
   if (res === 'genes') {
     if (!id && m === 'GET') return ok(await liveGenes(env.DB));
     if (!id && m === 'POST') return createGene(env, request, actor);

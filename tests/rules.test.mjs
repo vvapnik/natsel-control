@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { completeGenotype, dnaPayload, orphanAlleles, parseDistribution, parseGene } from '../src/rules.js';
+import { completeGenotype, dnaPayload, orphanAlleles, parseDistribution, parseGene, snapshot } from '../src/rules.js';
 
 test('parseGene requires locus.name and two alleles', () => {
   assert.equal(parseGene({ name: 'hero.cta', alleles: ['a', 'b'] }).name, 'hero.cta');
@@ -63,4 +63,23 @@ test('planSync refuses an empty scan and duplicates', async () => {
   const { planSync } = await import('../src/rules.js');
   assert.throws(() => planSync([], [{ name: 'a.b', alleles: 2, removed: false }]), /refusing/);
   assert.throws(() => planSync([{ name: 'a.b', alleles: ['x', 'y'] }, { name: 'a.b', alleles: ['x', 'y'] }], []), /twice/);
+});
+
+test('snapshot: species with traffic only; names and allele labels for the public /lab/ page', () => {
+  const snap = snapshot(
+    { id: 'default', version: 4 },
+    [
+      { species_id: 'sp-a', share_bp: 7000 },
+      { species_id: 'sp-b', share_bp: 3000 },
+      { species_id: 'sp-c', share_bp: 0 },
+    ],
+    { 'sp-a': { 'hero.cta': 0 }, 'sp-b': { 'hero.cta': 1 }, 'sp-c': { 'hero.cta': 1 } },
+    { names: { 'sp-a': 'landing-a' }, genes: { 'hero.cta': ['Why', 'See why'] } },
+  );
+  assert.deepEqual(snap.species, [
+    { id: 'sp-a', name: 'landing-a', share_bp: 7000, dna: 'hero.cta=0' },
+    { id: 'sp-b', share_bp: 3000, dna: 'hero.cta=1' },
+  ]);
+  assert.deepEqual(snap.genes, { 'hero.cta': ['Why', 'See why'] });
+  assert.deepEqual(snapshot({ id: 'p', version: 1 }, [], {}).genes, {});
 });

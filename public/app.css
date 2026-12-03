@@ -76,3 +76,61 @@ button.small { padding: .3rem .7rem; font-size: .85rem; }
 td.actions { white-space: nowrap; text-align: right; }
 td.actions button + button { margin-left: .4rem; }
 input:disabled { opacity: .4; cursor: not-allowed; }
+
+/* ---------- statistics (TASK-70.11) ---------- */
+.filters { gap: 1rem; }
+.filters label { color: var(--muted); }
+.seg-ctl { display: inline-flex; gap: 2px; background: var(--line); border-radius: 9px; padding: 2px; }
+.seg-ctl button { padding: .35rem .8rem; font-weight: 500; border-radius: 7px; }
+.seg-ctl button.ghost { border: 0; background: var(--card); }
+.seg-ctl button.on { background: var(--accent); color: #fff; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 1rem; }
+.content .card.tile { gap: .2rem; padding: 1rem 1.25rem; }
+.tile .big { font-size: 2rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.cols2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; align-items: start; }
+@media (max-width: 960px) { .cols2 { grid-template-columns: 1fr; } }
+.legend { display: flex; flex-wrap: wrap; gap: .25rem 1rem; font-size: .85rem; }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.board tr.first td { border-top: 2px solid var(--line); }
+.board tbody tr:first-child td { border-top: 0; }
+.ci { position: relative; width: 10rem; height: 1rem; }
+.ci .axis { position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid var(--line); }
+.ci .range { position: absolute; top: 25%; height: 50%; border-radius: 3px; background: var(--muted); opacity: .45; }
+.ci .point { position: absolute; top: 50%; width: .6rem; height: .6rem; margin: -.3rem 0 0 -.3rem; border-radius: 50%; background: var(--fg); box-shadow: 0 0 0 2px var(--card); }
+.up { color: var(--accent); } .down { color: var(--err); }
+.chart { position: relative; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart text { font-size: 11px; fill: var(--muted); }
+.chart .grid { stroke: var(--line); stroke-width: 1; }
+.chart .cross { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+.series.c0 { --s: var(--c0); } .series.c1 { --s: var(--c1); } .series.c2 { --s: var(--c2); } .series.c3 { --s: var(--c3); } .series.c4 { --s: var(--c4); } .series.c5 { --s: var(--c5); }
+.chart .line { fill: none; stroke: var(--s); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .end { fill: var(--s); stroke: var(--card); stroke-width: 2; }
+.chart .direct { fill: var(--fg); font-size: 12px; }
+.chart rect.bar.c0 { fill: var(--c0); } .chart rect.bar.c1 { fill: var(--c1); } .chart rect.bar.c2 { fill: var(--c2); }
+.chart rect.bar.c3 { fill: var(--c3); } .chart rect.bar.c4 { fill: var(--c4); } .chart rect.bar.c5 { fill: var(--c5); }
+.tip { position: absolute; top: 0; transform: translateX(-50%); background: var(--card); border: 1px solid var(--line); border-radius: 8px;
+  padding: .45rem .65rem; font-size: .8rem; box-shadow: 0 4px 16px rgb(0 0 0 / .12); pointer-events: none; white-space: nowrap; z-index: 2; }
+.stack.thin { height: 1.4rem; gap: 2px; border: 0; background: transparent; }
+.stack.thin .seg { border-radius: 4px; }
+.changes, .events { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; }
+.changes li { display: grid; grid-template-columns: 8.5rem 1fr; gap: .6rem; align-items: center; }
+.events li { display: grid; grid-template-columns: 1.4rem 1fr auto; gap: .5rem; align-items: center; }
+.events .icon { display: inline-grid; place-items: center; width: 1.4rem; height: 1.4rem; border-radius: 50%; border: 1px solid var(--line); font-size: .8rem; }
+.events .species-extinct { opacity: .7; }
+@media (max-width: 600px) { .content { padding: 1rem .75rem; } .ci { width: 5rem; } .tile .big { font-size: 1.5rem; } .changes li { grid-template-columns: 1fr; gap: .2rem; } }
+/* a projector / big screen */
+@media (min-width: 1800px) { :root { font-size: 18px; } .content { max-width: 1600px; } }
+.show-sm, .board tr.gene-sm { display: none; }
+@media (max-width: 600px) {
+  .hide-sm { display: none; }
+  .show-sm { display: block; }
+  .bar { padding: .6rem .75rem; gap: .5rem; }
+  .bar nav { order: 3; width: 100%; margin: 0; overflow-x: auto; }
+  nav a { white-space: nowrap; padding: .35rem .6rem; }
+  .board td, .board th { padding: .4rem .35rem; }
+  .board tr.gene-sm { display: table-row; }
+  .board tr.gene-sm td { padding-top: .8rem; border-bottom: 0; }
+  .board tr.first td { border-top: 0; }
+  .content .card { padding: 1rem; }
+}

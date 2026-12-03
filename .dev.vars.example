@@ -6,3 +6,7 @@ SESSION_SECRET=local-dev-session-secret
 # API_TOKEN=local-dev-token
 # Or skip authentication entirely:
 # ACCESS_DISABLED=1
+# Statistics (GET /api/stats): in production the SITE service binding reaches the site Worker; locally point at
+# its wrangler dev. STATS_TOKEN must equal the site Worker's STATS_TOKEN (wrangler secret put STATS_TOKEN).
+# STATS_URL=http://localhost:8788/natsel/stats
+# STATS_TOKEN=local-stats-token

@@ -78,15 +78,24 @@ export function dnaPayload(genotype) {
     .join(';');
 }
 
-/** KV snapshot the Breeder reads under `population:<id>`. */
-export function snapshot(population, rows, genotypes) {
+/**
+ * KV snapshot the Breeder reads under `population:<id>`. `names` (species id -> name) and `genes`
+ * (gene -> allele labels) are optional display data for the public /lab/ page; the Breeder ignores them.
+ */
+export function snapshot(population, rows, genotypes, { names = {}, genes = {} } = {}) {
   return {
     population: population.id,
     version: population.version,
     published_at: new Date().toISOString(),
     species: rows
       .filter((r) => r.share_bp > 0)
-      .map((r) => ({ id: r.species_id, share_bp: r.share_bp, dna: dnaPayload(genotypes[r.species_id]) })),
+      .map((r) => ({
+        id: r.species_id,
+        ...(names[r.species_id] ? { name: names[r.species_id] } : {}),
+        share_bp: r.share_bp,
+        dna: dnaPayload(genotypes[r.species_id]),
+      })),
+    genes,
   };
 }
 
