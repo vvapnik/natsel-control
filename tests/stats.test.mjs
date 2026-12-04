@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { colorSlots, cumulative } from '../public/stats.js';
+import { colorSlots, cumulative } from '../public/charts.js';
 
 test('colorSlots: species with traffic first, by id; the same species keeps its slot', () => {
   const slots = colorSlots(['sp-c', 'sp-a'], ['sp-b', 'sp-a', 'sp-z']);

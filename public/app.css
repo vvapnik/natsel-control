@@ -134,3 +134,140 @@ input:disabled { opacity: .4; cursor: not-allowed; }
   .board tr.first td { border-top: 0; }
   .content .card { padding: 1rem; }
 }
+
+/* ---------- demo panel (TASK-70.21) ---------- */
+/* Alleles: A is the neutral grey of Wildtype; C, G, T take the first three accents. */
+.a0 { background: var(--c0); } .a1 { background: var(--c1); } .a2 { background: var(--c2); } .a3 { background: var(--c3); }
+.series.a0, .chart .series.c0 { --s: var(--c0); }
+.allele { min-width: 1.7rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.content > .head p { max-width: 60rem; }
+button.icon { padding: .25rem .55rem; line-height: 1; }
+button.danger { color: var(--err); border-color: var(--err); }
+.notice { background: color-mix(in srgb, var(--c2) 10%, var(--card)); border: 1px solid color-mix(in srgb, var(--c2) 35%, var(--line)); border-radius: 10px; padding: .7rem .9rem; margin: 0; }
+.card.notice { display: block; }
+
+/* statuses: light colour coding */
+.status { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; border-radius: 999px; padding: .12rem .6rem; white-space: nowrap; }
+.status.active { color: var(--c1); background: color-mix(in srgb, var(--c1) 14%, transparent); }
+.status.pending { color: var(--muted); background: color-mix(in srgb, var(--c0) 16%, transparent); }
+.status.suspended { color: var(--c3); background: color-mix(in srgb, var(--c3) 16%, transparent); }
+.status.finished { color: var(--c2); background: color-mix(in srgb, var(--c2) 14%, transparent); }
+.legend-status { margin-top: .6rem; gap: 1rem; }
+
+/* gene tiles */
+.gene-tile { text-align: left; font: inherit; color: inherit; cursor: pointer; border-top: 4px solid var(--line); transition: transform .12s, box-shadow .12s; }
+.gene-tile:hover, .species-tile:hover, .pop-tile:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgb(0 0 0 / .08); }
+.gene-tile.active { border-top-color: var(--c1); } .gene-tile.suspended { border-top-color: var(--c3); }
+.gene-tile.finished { border-top-color: var(--c2); } .gene-tile.pending { border-top-color: var(--c0); }
+.gene-tile .desc { margin: -.3rem 0 0; }
+.pbest { display: flex; height: 1.6rem; gap: 2px; border-radius: 7px; overflow: hidden; }
+.pbest.big { height: 2.4rem; font-size: .95rem; }
+.pbest .seg { min-width: 3px; border-radius: 3px; }
+.pbest.empty { display: grid; place-items: center; background: var(--bg); border: 1px dashed var(--line); color: var(--muted); font-size: .8rem; }
+.allele-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
+.allele-list li { display: grid; grid-template-columns: auto 1fr auto auto; gap: .6rem; align-items: center; }
+.allele-list .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.allele-list li.preserved .label, .allele-list li.lost .label { color: var(--muted); }
+.state { font-size: .72rem; color: var(--muted); white-space: nowrap; }
+.state.live::before { content: '● '; color: var(--c1); }
+.state.preserved { color: var(--c3); } .state.preserved::before { content: '❄ '; }
+.state.lost { color: var(--err); }
+.keep, .won { margin: 0; font-size: .85rem; border-radius: 8px; padding: .55rem .7rem; }
+.keep { background: color-mix(in srgb, var(--c3) 12%, transparent); }
+.won { background: color-mix(in srgb, var(--c2) 12%, transparent); }
+.foot { margin-top: auto; }
+
+/* species tiles */
+.species-grid { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.species-tile { cursor: pointer; transition: transform .12s, box-shadow .12s; }
+.species-tile.base { border: 2px solid var(--c0); background: color-mix(in srgb, var(--c0) 7%, var(--card)); }
+.tag { font-size: .7rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; border-radius: 6px; padding: .05rem .45rem; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.tag.base { color: var(--fg); border-color: var(--c0); background: color-mix(in srgb, var(--c0) 18%, transparent); }
+.tag.draft { color: var(--c3); border-color: var(--c3); }
+.nested-genes { list-style: none; margin: 0; padding: .55rem; display: flex; flex-wrap: wrap; gap: .35rem; background: var(--bg); border-radius: 10px; }
+.gene-chip { display: inline-flex; align-items: center; gap: .4rem; background: var(--card); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: .2rem .25rem .2rem .55rem; font-weight: 500; font-size: .82rem; }
+.gene-chip:hover { border-color: var(--accent); }
+.gene-chip .allele { min-width: 1.4rem; height: 1.4rem; font-size: .8rem; }
+.facts { display: grid; grid-template-columns: repeat(4, auto); gap: .3rem 1rem; margin: 0; }
+.facts div { display: grid; gap: .1rem; }
+.facts dt { font-size: .72rem; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.facts dd { margin: 0; font-variant-numeric: tabular-nums; display: flex; flex-wrap: wrap; gap: .25rem; }
+.facts div:first-child { grid-column: 1 / -1; }
+.facts.wide { grid-template-columns: 1fr; }
+.facts.wide div { grid-template-columns: 8rem 1fr; align-items: baseline; }
+.facts.wide div:first-child { grid-column: auto; }
+
+/* populations */
+:root { --p0: var(--c0); --p1: #2a9d8f; --p2: #7b61c4; --p3: #d1495b; --p4: #e09f3e; --p5: #3b6fb6; }
+.p0 { --p: var(--p0); } .p1 { --p: var(--p1); } .p2 { --p: var(--p2); } .p3 { --p: var(--p3); } .p4 { --p: var(--p4); } .p5 { --p: var(--p5); }
+.pop-pill { font-size: .75rem; border-radius: 999px; padding: .05rem .55rem; color: var(--fg); background: color-mix(in srgb, var(--p) 18%, transparent); border: 1px solid color-mix(in srgb, var(--p) 45%, transparent); white-space: nowrap; }
+.pop-swatch { width: .9rem; height: .9rem; border-radius: 4px; background: var(--p); display: inline-block; }
+.pop-swatch.big { width: 1.6rem; height: 1.6rem; border-radius: 7px; }
+.pop-tile { color: inherit; text-decoration: none; border-left: 5px solid var(--p); transition: transform .12s, box-shadow .12s; }
+.pop-tile .rule, .rule { margin: 0; }
+.stack.thin.empty { display: grid; place-items: center; border: 1px dashed var(--line); height: 1.6rem; }
+.map-card .map svg { display: block; width: 100%; max-width: 900px; margin: 0 auto; height: auto; }
+.map .canvas { fill: color-mix(in srgb, var(--c0) 10%, var(--card)); stroke: var(--line); }
+.map .canvas-label { fill: var(--muted); font-size: 14px; }
+.map .area { fill: color-mix(in srgb, var(--p) 30%, transparent); stroke: var(--p); stroke-width: 2; }
+.map .overlap { fill: color-mix(in srgb, var(--p) 60%, transparent); stroke: none; }
+.map .lens-label { fill: var(--fg); font-weight: 700; font-size: 15px; }
+.map .circle-label .name { fill: var(--fg); font-size: 15px; font-weight: 600; }
+.upset { display: grid; gap: .35rem; }
+.upset-row { display: grid; grid-template-columns: minmax(10rem, 16rem) 1fr 3rem minmax(6rem, auto); gap: .7rem; align-items: center; }
+.upset .sets { display: flex; flex-wrap: wrap; gap: .25rem; }
+.upset .bar-cell { background: var(--bg); border-radius: 4px; height: .8rem; overflow: hidden; }
+.upset .bar { display: block; height: 100%; background: var(--p); border-radius: 4px; }
+.back { text-decoration: none; }
+.species-block .compact-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: .7rem; }
+.compact { border: 1px solid var(--line); border-radius: 10px; padding: .6rem .75rem; display: grid; gap: .35rem; background: var(--bg); cursor: pointer; }
+.compact.editing { cursor: default; background: var(--card); border-color: var(--accent); }
+.compact.add { border-style: dashed; cursor: default; place-items: stretch; align-content: center; }
+.compact .share { font-weight: 700; }
+.compact .slider { display: grid; grid-template-columns: 1fr 4.8rem; gap: .4rem; align-items: center; }
+.compact .slider input[type=number] { padding: .3rem .4rem; text-align: right; }
+.species-block .stack.thin { height: 2rem; }
+.section { margin: .5rem 0 0; }
+fieldset.devices { border: 1px solid var(--line); border-radius: 8px; display: flex; gap: 1rem; flex-wrap: wrap; padding: .5rem .8rem; margin: 0; }
+fieldset.devices legend { font-size: .9rem; color: var(--muted); padding: 0 .3rem; }
+label.check { display: inline-flex; align-items: center; gap: .35rem; color: var(--fg); }
+.stack-form { display: grid; gap: .8rem; }
+.gene-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: .6rem; }
+
+/* modal */
+dialog#modal { border: 0; padding: 0; border-radius: 16px; width: min(34rem, calc(100vw - 1.5rem)); max-height: calc(100vh - 3rem); background: var(--bg); color: var(--fg); box-shadow: 0 20px 60px rgb(0 0 0 / .3); }
+dialog#modal.wide { width: min(72rem, calc(100vw - 1.5rem)); }
+dialog#modal::backdrop { background: rgb(20 20 18 / .45); backdrop-filter: blur(2px); }
+dialog#modal > header { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 1rem; padding: 1rem 1.25rem; background: var(--card); border-bottom: 1px solid var(--line); }
+dialog#modal > header h2 { margin: 0; font-size: 1.3rem; flex: 1; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.modal-body { padding: 1.25rem; display: grid; gap: 1rem; }
+.modal-body .card { width: auto; padding: 1rem 1.25rem; gap: .6rem; }
+.card.flat { box-shadow: none; }
+.carriers-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .8rem; }
+.carrier { display: grid; gap: .4rem; }
+.pills { display: flex; flex-wrap: wrap; gap: .3rem; }
+.pill.link { display: inline-flex; align-items: center; background: var(--card); color: var(--fg); cursor: pointer; font-weight: 500; font-size: .8rem; }
+.pill.link .dot { width: .55rem; height: .55rem; margin-right: .35rem; }
+.pill.idle { opacity: .65; }
+.breakdown td.top { font-weight: 700; color: var(--accent); }
+.genotype tr.link { cursor: pointer; } .genotype tr.link:hover td { background: var(--bg); }
+ul.plain { margin: 0; padding-left: 1.1rem; }
+.env { max-width: 46rem; }
+
+@media (max-width: 600px) {
+  .facts { grid-template-columns: repeat(2, auto); }
+  .facts.wide div { grid-template-columns: 1fr; }
+  .upset-row { grid-template-columns: 1fr 2.6rem; }
+  .upset .bar-cell { grid-column: 1 / -1; grid-row: 2; }
+  .upset .owner { display: none; }
+  .head.row > button { width: 100%; }
+  .modal-body { padding: .75rem; }
+  dialog#modal { max-height: calc(100vh - 1rem); }
+}
+.dna { font-size: .8rem; letter-spacing: .18em; color: var(--muted); background: var(--card); border: 1px solid var(--line); border-radius: 5px; padding: 0 .3rem; }
+.modal-body > *, .modal-body .cols2 > *, .content > *, .cols2 > * { min-width: 0; }
+@media (max-width: 600px) {
+  .map .lens-label, .map .circle-label .name { font-size: 20px; }
+  .map .canvas-label { font-size: 17px; }
+}
+.card > * { min-width: 0; } .seg-ctl { max-width: 100%; overflow-x: auto; }

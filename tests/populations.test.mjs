@@ -46,3 +46,9 @@ test('snapshot carries the base species with its all-A dna', () => {
   assert.equal(snap.base.dna, snap.species[0].dna);
   assert.equal(snapshot({ id: 'x', version: 1 }, [], {}).base, null);
 });
+
+import { parseGene } from '../src/rules.js';
+test('a gene has at most four alleles (A, C, G, T)', () => {
+  assert.equal(parseGene({ name: 'a.b', alleles: ['1', '2', '3', '4'] }).alleles.length, 4);
+  assert.throws(() => parseGene({ name: 'a.b', alleles: ['1', '2', '3', '4', '5'] }), HttpError);
+});

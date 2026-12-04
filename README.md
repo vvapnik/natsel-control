@@ -6,6 +6,21 @@ Breeder reads it on the edge. The control panel (`public/`) is served by the sam
 people sign in with a login and password (an HttpOnly session cookie, 12 hours), scripts use a bearer token
 (`Authorization: Bearer <API_TOKEN>`). Cloudflare Access can replace both later.
 
+### The panel (demo edition, TASK-70.21)
+
+Built to explain natsel, not for daily work. Tabs: **Gene Pool** (a gene is an A/B test: tiles with the alleles
+A, C, G, T, a P(best) bar summing to 100% and a status: Pending, Active, Suspended, Finished), **Species** (tiles with
+the nested genes, Wildtype highlighted, new species and approval), **Populations** (a map of how the population rules
+overlap, a page per population with its rule and an editable traffic split) and **Environments** (read-only). Details
+open in modals: a gene (leaderboard, conversion over time per allele, breakdowns, carrier species) or a species.
+
+- P(best): the chance that an allele converts best on the goal, from Beta(1 + conversions, 1 + misses) posteriors
+  by Monte Carlo (`public/model.js`); alleles without views are left out. One goal for now (`GOAL`, `click:github`).
+- A gene is **Finished** at P(best) ≥ 95%, **Suspended** when at most one allele has traffic and the others are only
+  preserved in species without traffic (nothing is lost; the test resumes when one gets traffic again), **Pending**
+  without views, **Active** otherwise.
+- Letters are display only: dna, KV and the API keep allele numbers 0…3; a gene has at most four alleles.
+
 The Control Plane decides the distribution of traffic between species for each population;
 the Breeder only executes it.
 
@@ -89,12 +104,12 @@ npx wrangler secret put PANEL_LOGIN
 npx wrangler secret put PANEL_PASSWORD
 npx wrangler secret put SESSION_SECRET   # e.g. the output of: openssl rand -base64 32
 npx wrangler secret put API_TOKEN        # optional, for scripts
-npx wrangler secret put STATS_TOKEN      # the same value as the site Worker's STATS_TOKEN (Statistics tab)
+npx wrangler secret put STATS_TOKEN      # the same value as the site Worker's STATS_TOKEN (statistics in the panel)
 npm run migrate:remote
 npm run deploy
 ```
 
-The Statistics tab reads the site Worker `natsel` over the service binding `SITE`; locally set `STATS_URL`
+The panel's statistics read the site Worker `natsel` over the service binding `SITE`; locally set `STATS_URL`
 to the site's `wrangler dev` (see `.dev.vars.example`).
 
 Optional Cloudflare Access: set `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` of the Access application; it then

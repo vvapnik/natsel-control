@@ -1,17 +1,15 @@
-// Statistics screen of the control panel (TASK-70.11). Data: GET /api/stats (hourly aggregates from the site
-// Worker), GET /api/history (births, extinctions, traffic changes), GET /api/populations/:id.
+// Charts and tables of the control panel (TASK-70.11, reused by the demo panel's modals in TASK-70.21).
+// Data: GET /api/stats (hourly aggregates from the site Worker), GET /api/history.
 //
 // Colours follow the species, never its rank: slots by species id, species with traffic first (the public /lab/
-// page uses the same rule, so a species has one colour on both).
+// page uses the same rule, so a species has one colour on both). Alleles use the slot of their index.
 
 const SLOTS = 5;
 const DAY = 24 * 3600 * 1000;
-const RANGES = [7, 30, 90];
-const state = { days: 30, goal: '', population: '' };
 
-const pct = (x, d = 1) => (x == null || Number.isNaN(x) ? '–' : `${(x * 100).toFixed(d)}%`);
-const int = (n) => new Intl.NumberFormat('en').format(n ?? 0);
-const hourOf = (ms) => new Date(ms).toISOString().slice(0, 13);
+export const pct = (x, d = 1) => (x == null || Number.isNaN(x) ? '–' : `${(x * 100).toFixed(d)}%`);
+export const int = (n) => new Intl.NumberFormat('en').format(n ?? 0);
+export const hourOf = (ms) => new Date(ms).toISOString().slice(0, 13);
 const dayOf = (ms) => new Date(ms).toISOString().slice(0, 10);
 
 export function colorSlots(withTraffic, others) {
@@ -20,7 +18,7 @@ export function colorSlots(withTraffic, others) {
 }
 
 /** Days [from, to] as "YYYY-MM-DD", oldest first. */
-function dayList(days, now = Date.now()) {
+export function dayList(days, now = Date.now()) {
   return Array.from({ length: days }, (_, i) => dayOf(now - (days - 1 - i) * DAY));
 }
 
@@ -39,86 +37,9 @@ export function cumulative(series, days, goal) {
   return out;
 }
 
-export async function statsView({ h, api, load, speciesLabel, alleleChip }) {
-  const [{ pool, species, byId }, pops] = await Promise.all([load(), api('populations')]);
-  if (!pops.length) return [h('div', { class: 'head' }, h('h2', {}, 'Statistics')), h('p', { class: 'muted' }, 'No populations yet.')];
-  if (!pops.some((p) => p.id === state.population)) state.population = (pops.find((p) => p.id === 'all') ?? pops[0]).id;
-  W = window.innerWidth < 600 ? 380 : 560;
-  const now = Date.now();
-  const q = new URLSearchParams({ population: state.population, from: hourOf(now - (state.days - 1) * DAY).slice(0, 10) + 'T00', to: hourOf(now + 3600e3), group: 'day' });
-  if (state.goal) q.set('goal', state.goal);
-
-  let data;
-  try {
-    data = await api(`stats?${q}`);
-  } catch (err) {
-    return [h('div', { class: 'head' }, h('h2', {}, 'Statistics')), h('div', { class: 'card' }, h('p', { class: 'error' }, `Statistics unavailable: ${err.message}`))];
-  }
-  const [population, history] = await Promise.all([api(`populations/${encodeURIComponent(state.population)}`), api('history?limit=300')]);
-  const goal = data.goal;
-  const labels = Object.fromEntries(pool.genes.map((g) => [g.name, g.labels]));
-  const shares = new Map(population.distribution.filter((d) => d.share_bp > 0).map((d) => [d.species_id, d.share_bp]));
-  // The base species (Wildtype) keeps the neutral colour 0; legacy `control` rows (before TASK-70.20) are Wildtype too.
-  const isBase = (id) => id === 'control' || id === 'wildtype' || !!byId.get(id)?.base;
-  const notBase = (ids) => [...ids].filter((id) => !isBase(id));
-  const slots = colorSlots(notBase(shares.keys()), notBase([...species.map((s) => s.id), ...Object.keys(data.species)]));
-  const name = (id) => (id === 'control' ? 'Wildtype (before 70.20)' : speciesLabel(byId.get(id) ?? { id }));
-  const color = (id) => (isBase(id) ? 0 : slots.get(id) ?? 0);
-
-  const goals = new Set([goal, 'click:github']);
-  for (const m of Object.values(data.species)) for (const k of Object.keys(m)) if (k.startsWith('click:')) goals.add(k);
-
-  const controls = h(
-    'div',
-    { class: 'row filters' },
-    h('div', { class: 'seg-ctl', role: 'group', 'aria-label': 'Range' },
-      RANGES.map((d) => h('button', { type: 'button', class: d === state.days ? 'on' : 'ghost', onclick: () => ((state.days = d), rerender()) }, `${d} days`))),
-    h('label', { class: 'inline' }, 'Goal ',
-      h('select', { onchange: (e) => ((state.goal = e.target.value), rerender()) },
-        [...goals].sort().map((g) => h('option', { value: g, selected: g === goal }, g.replace('click:', '') + ' click')))),
-    pops.length > 1 &&
-      h('label', { class: 'inline' }, 'Population ',
-        h('select', { onchange: (e) => ((state.population = e.target.value), rerender()) },
-          pops.map((p) => h('option', { value: p.id, selected: p.id === state.population }, p.name || p.id)))),
-  );
-
-  const totals = data.totals.reduce((a, t) => ({ views: a.views + t.views, conversions: a.conversions + t.conversions }), { views: 0, conversions: 0 });
-  const tiles = h('div', { class: 'tiles' },
-    tile('Page views', int(totals.views)),
-    tile(`${goal.replace('click:', '')} clicks`, int(totals.conversions)),
-    tile('Conversion', pct(totals.views ? totals.conversions / totals.views : null, 2)),
-    tile('Species with traffic', int(shares.size)));
-
-  function tile(label, value) {
-    return h('div', { class: 'card tile' }, h('div', { class: 'muted small' }, label), h('div', { class: 'big' }, value));
-  }
-
-  const days = dayList(state.days, now);
-  const ids = Object.keys(data.series ?? {}).sort((a, b) => color(a) - color(b) || (a < b ? -1 : 1));
-  const legend = h('div', { class: 'legend' }, ids.map((id) => h('span', {}, h('span', { class: `dot c${color(id)}` }), name(id))));
-
-  return [
-    h('div', { class: 'head' }, h('h2', {}, 'Statistics'), h('p', { class: 'muted' }, `Hourly aggregates from the site, last ${state.days} days (UTC). Conversion = ${goal} per page view.`)),
-    controls,
-    tiles,
-    h('div', { class: 'card' }, h('h3', {}, 'Allele leaderboard'), leaderboardTable(h, data.leaderboard, labels, alleleChip)),
-    h('div', { class: 'cols2' },
-      h('div', { class: 'card' }, h('h3', {}, 'Conversion by species'), h('p', { class: 'muted small' }, 'Cumulative over the range: goal clicks so far / views so far.'), legend.cloneNode(true),
-        lineChart(h, days, cumulative(data.series, days, goal), ids, color, name)),
-      h('div', { class: 'card' }, h('h3', {}, 'Page views by species'), h('p', { class: 'muted small' }, 'Per day: the traffic split as it actually happened.'), legend,
-        barChart(h, days, data.series, ids, color, name))),
-    h('div', { class: 'cols2' },
-      h('div', { class: 'card' }, h('h3', {}, 'Traffic distribution'), distributionHistory(h, population, history, color, name)),
-      h('div', { class: 'card' }, h('h3', {}, 'Births, extinctions, genes'), timeline(h, history, color, name))),
-  ];
-}
-
-let rerender = () => {};
-export const onRerender = (fn) => (rerender = fn);
-
 // ---------- leaderboard ----------
 
-function leaderboardTable(h, rows, labels, alleleChip) {
+export function leaderboardTable(h, rows, labels, alleleChip) {
   if (!rows.length) return h('p', { class: 'muted' }, 'No views in this range yet.');
   const max = Math.max(0.01, ...rows.map((r) => r.high ?? 0));
   const x = (v) => `${Math.min(100, (v / max) * 100).toFixed(2)}%`;
@@ -132,7 +53,7 @@ function leaderboardTable(h, rows, labels, alleleChip) {
       gene = r.gene;
       return [first && h('tr', { class: 'gene-sm' }, h('td', { colspan: 8 }, h('code', {}, r.gene))), h('tr', { class: first ? 'first' : '' },
         h('td', { class: 'hide-sm' }, first ? h('code', {}, r.gene) : ''),
-        h('td', {}, alleleChip(r.allele), ' ', labels[r.gene]?.[r.allele] || h('span', { class: 'muted' }, r.allele === 0 ? 'default' : '—')),
+        h('td', {}, alleleChip(r.allele), ' ', labels[r.gene]?.[r.allele] || h('span', { class: 'muted' }, '—')),
         h('td', { class: 'num hide-sm' }, int(r.views)),
         h('td', { class: 'num hide-sm' }, int(r.shown)),
         h('td', { class: 'num hide-sm' }, int(r.conversions)),
@@ -157,6 +78,8 @@ function s(tag, attrs = {}, ...children) {
 
 // viewBox width: narrower on a phone, so axis text keeps a readable size when the chart scales to the card.
 let W = 560;
+/** viewBox width for the next charts: narrower on a phone. */
+export const setChartWidth = (w) => (W = w);
 const H = 220;
 const M = { top: 12, right: 64, bottom: 24, left: 44 };
 
@@ -205,7 +128,7 @@ function hover(h, svg, days, x, rows) {
   return wrap;
 }
 
-function lineChart(h, days, cum, ids, color, name) {
+export function lineChart(h, days, cum, ids, color, name) {
   const max = niceMax(Math.max(0, ...ids.flatMap((id) => cum[id]?.map((p) => p?.rate ?? 0) ?? [])));
   const { x, y, g } = frame(h, days, max, (v) => pct(v, v < 0.1 ? 1 : 0));
   const paths = ids.map((id) => {
@@ -222,7 +145,7 @@ function lineChart(h, days, cum, ids, color, name) {
     ids.filter((id) => cum[id]?.[i]).map((id) => h('div', {}, h('span', { class: `dot c${color(id)}` }), `${name(id)}: ${pct(cum[id][i].rate, 2)} `, h('span', { class: 'muted' }, `(${int(cum[id][i].conversions)}/${int(cum[id][i].views)})`))));
 }
 
-function barChart(h, days, series, ids, color, name) {
+export function barChart(h, days, series, ids, color, name) {
   const views = (id, d) => series?.[id]?.[d]?.view ?? 0;
   const totals = days.map((d) => ids.reduce((a, id) => a + views(id, d), 0));
   const max = niceMax(Math.max(...totals, 1));
@@ -247,12 +170,12 @@ function barChart(h, days, series, ids, color, name) {
 
 // ---------- distribution and events ----------
 
-function stack(h, rows, color, name) {
+export function stack(h, rows, color, name) {
   return h('div', { class: 'stack thin' }, rows.filter((r) => r.share_bp > 0).sort((a, b) => (a.species_id < b.species_id ? -1 : 1)).map((r) =>
     h('div', { class: `seg c${color(r.species_id)}`, style: `flex:${r.share_bp} 1 0`, title: `${name(r.species_id)}: ${pct(r.share_bp / 10000, 1)}` }, r.share_bp >= 1500 ? `${pct(r.share_bp / 10000, 0)}` : '')));
 }
 
-function distributionHistory(h, population, history, color, name) {
+export function distributionHistory(h, population, history, color, name) {
   const changes = history.filter((e) => e.event === 'distribution.set' && e.population_id === population.id).slice(0, 8);
   const now = population.distribution;
   return [
@@ -273,7 +196,7 @@ const EVENTS = {
   'gene.removed': ['◇', 'gene removed'],
 };
 
-function timeline(h, history, color, name) {
+export function timeline(h, history, color, name) {
   const list = history.filter((e) => EVENTS[e.event]).slice(0, 25);
   if (!list.length) return h('p', { class: 'muted' }, 'Nothing has happened yet.');
   return h('ul', { class: 'events' }, list.map((e) => {

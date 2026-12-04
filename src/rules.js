@@ -15,10 +15,14 @@ export class HttpError extends Error {
 const bad = (msg, detail) => new HttpError(400, msg, detail);
 
 /** Validates a new gene: `{ name, description?, alleles: [label, label, ...] }` with at least two alleles. */
+/** Alleles are shown as the letters A, C, G, T (TASK-70.21), so a gene has at most four. */
+export const MAX_ALLELES = 4;
+
 export function parseGene(body) {
   const { name, description = '', alleles } = body ?? {};
   if (typeof name !== 'string' || !GENE_NAME.test(name)) throw bad('name must be <locus>.<name>');
   if (!Array.isArray(alleles) || alleles.length < 2) throw bad('a gene needs at least two alleles');
+  if (alleles.length > MAX_ALLELES) throw bad(`a gene has at most ${MAX_ALLELES} alleles (A, C, G, T)`);
   if (!alleles.every((a) => typeof a === 'string')) throw bad('allele labels must be strings');
   return { name, description: String(description), alleles };
 }
