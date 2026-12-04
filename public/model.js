@@ -52,14 +52,14 @@ const beta = (a, b, rand) => {
 
 /**
  * P(best): the chance that each arm has the highest conversion rate, from Beta(1 + conversions, 1 + misses)
- * posteriors by Monte Carlo. Arms without views get null (no evidence; a flat prior would look like a winner).
+ * posteriors by Monte Carlo. Arms without views get null (no evidence; a flat prior would look like a winner);
+ * with fewer than two arms with views there is nothing to compare and every arm gets null.
  * `arms` = [{ key, views, conversions }]. Returns Map key -> probability; the probabilities of arms with data sum to 1.
  */
 export function pBest(arms, { draws = 20000, seed = 7 } = {}) {
   const out = new Map(arms.map((a) => [a.key, null]));
   const live = arms.filter((a) => a.views > 0);
-  if (live.length === 0) return out;
-  if (live.length === 1) return out.set(live[0].key, 1);
+  if (live.length < 2) return out;
   const rand = rng(seed);
   const wins = new Array(live.length).fill(0);
   for (let i = 0; i < draws; i++) {

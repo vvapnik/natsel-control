@@ -14,7 +14,7 @@ test('pBest: sums to 1, favours the better arm, ignores arms without views, is s
   const even = pBest([{ key: 'a', views: 100, conversions: 5 }, { key: 'b', views: 100, conversions: 5 }]);
   assert.ok(Math.abs(even.get('a') - 0.5) < 0.03);
   assert.deepEqual([...pBest([{ key: 'a', views: 50, conversions: 2 }, { key: 'b', views: 40, conversions: 3 }])], [...pBest([{ key: 'a', views: 50, conversions: 2 }, { key: 'b', views: 40, conversions: 3 }])]);
-  assert.equal(pBest([{ key: 'x', views: 5, conversions: 0 }]).get('x'), 1);
+  assert.equal(pBest([{ key: 'x', views: 5, conversions: 0 }]).get('x'), null); // nothing to compare
 });
 
 test('allele states and gene status, including Suspended (alleles preserved without traffic)', () => {

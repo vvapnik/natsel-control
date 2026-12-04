@@ -26,7 +26,10 @@ export function poolView(ctx, { openSpecies }) {
 /** P(best) bar: one segment per allele with data, sums to 100%. */
 export function pbestBar(g, { big = false } = {}) {
   const parts = g.arms.filter((a) => g.pbest.get(a.key) != null);
-  if (!parts.length) return h('div', { class: `pbest empty${big ? ' big' : ''}` }, 'no data yet');
+  if (!parts.length) {
+    const seen = g.arms.filter((a) => a.views > 0).map((a) => letter(a.key));
+    return h('div', { class: `pbest empty${big ? ' big' : ''}` }, seen.length ? `only ${seen.join(', ')} has views so far: nothing to compare yet` : 'no data yet');
+  }
   return h('div', { class: `pbest${big ? ' big' : ''}`, role: 'img', 'aria-label': parts.map((a) => `${letter(a.key)} ${pct(g.pbest.get(a.key), 0)}`).join(', ') },
     parts.map((a) => {
       const p = g.pbest.get(a.key);

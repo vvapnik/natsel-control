@@ -271,3 +271,5 @@ ul.plain { margin: 0; padding-left: 1.1rem; }
   .map .canvas-label { font-size: 17px; }
 }
 .card > * { min-width: 0; } .seg-ctl { max-width: 100%; overflow-x: auto; }
+.formula { font-family: 'Iowan Old Style', 'Palatino Linotype', Georgia, serif; font-size: 1.35rem; text-align: center; padding: .7rem 1rem; background: var(--bg); border-radius: 10px; overflow-x: auto; white-space: nowrap; }
+.formula-card p { margin: 0; }

@@ -28,8 +28,29 @@ function environmentsView() {
           h('div', {}, h('dt', {}, 'Lab'), h('dd', {}, h('a', { href: `${site}/lab/`, target: '_blank', rel: 'noopener' }, '/lab/ · public live numbers'))),
           h('div', {}, h('dt', {}, 'Breeder'), h('dd', {}, 'Cloudflare Worker natsel: picks a species per visitor and rewrites the page')),
           h('div', {}, h('dt', {}, 'Genes'), h('dd', {}, 'registered by the deploy pipeline from the site’s code')),
-          h('div', {}, h('dt', {}, 'Source'), h('dd', {}, h('a', { href: 'https://github.com/vvapnik/natsel', target: '_blank', rel: 'noopener' }, 'github.com/vvapnik/natsel')))))),
+          h('div', {}, h('dt', {}, 'Source'), h('dd', {}, h('a', { href: 'https://github.com/vvapnik/natsel', target: '_blank', rel: 'noopener' }, 'github.com/vvapnik/natsel'))))),
+      pbestCard()),
   ];
+}
+
+/** How P(best) and the gene statuses are computed (public/model.js), for the demo. */
+function pbestCard() {
+  const v = (base, sub) => [base, h('sub', {}, sub)];
+  return h('div', { class: 'card env formula-card' },
+    h('h3', {}, 'How P(best) is computed'),
+    h('p', { class: 'muted' }, 'For every allele ', h('i', {}, 'i'), ' of a gene, over the last 30 days and all populations: ',
+      h('i', {}, v('n', 'i')), ' page views of species carrying it, ', h('i', {}, v('c', 'i')), ' of them converted (the goal, ', h('code', {}, 'click:github'), ').'),
+    h('div', { class: 'formula' }, h('i', {}, 'θ'), h('sub', {}, 'i'), ' ~ Beta(1 + ', h('i', {}, v('c', 'i')), ', 1 + ', h('i', {}, v('n', 'i')), ' − ', h('i', {}, v('c', 'i')), ')'),
+    h('p', { class: 'muted small' }, 'The conversion rate of the allele, as a distribution: a flat prior updated by its views and conversions.'),
+    h('div', { class: 'formula' }, 'P(best', h('sub', {}, h('i', {}, 'i')), ') = P(', h('i', {}, 'θ'), h('sub', {}, 'i'), ' > ', h('i', {}, 'θ'), h('sub', {}, 'j'), ' for every ', h('i', {}, 'j'), ' ≠ ', h('i', {}, 'i'), ')'),
+    h('p', { class: 'muted small' }, 'Estimated by Monte Carlo: 20,000 draws of every θ, P(best) is the share of draws an allele wins. The values of a gene add up to 100%. The seed is fixed, so the numbers do not jump between page loads.'),
+    h('ul', { class: 'plain small' },
+      h('li', {}, 'Alleles without views are left out: with no evidence the flat prior would look like a winner.'),
+      h('li', {}, 'With fewer than two alleles with views there is nothing to compare: no P(best).'),
+      h('li', {}, h('strong', {}, 'Finished'), ': one allele reaches P(best) ≥ 95%. ', h('strong', {}, 'Suspended'), ': at most one allele has traffic, the others are preserved in species without traffic. ',
+        h('strong', {}, 'Pending'), ': no views yet. ', h('strong', {}, 'Active'), ': otherwise.'),
+      h('li', {}, 'Species get the same P(best) over their own views and conversions.')),
+    h('p', { class: 'muted small' }, 'One goal for now; weights over several goals come later.'));
 }
 
 async function render() {
