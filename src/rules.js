@@ -81,8 +81,9 @@ export function dnaPayload(genotype) {
 /**
  * KV snapshot the Breeder reads under `population:<id>`. `names` (species id -> name) and `genes`
  * (gene -> allele labels) are optional display data for the public /lab/ page; the Breeder ignores them.
+ * `base` is the base species `{ id, name }`.
  */
-export function snapshot(population, rows, genotypes, { names = {}, genes = {} } = {}) {
+export function snapshot(population, rows, genotypes, { names = {}, genes = {}, base = null } = {}) {
   return {
     population: population.id,
     version: population.version,
@@ -96,6 +97,8 @@ export function snapshot(population, rows, genotypes, { names = {}, genes = {} }
         dna: dnaPayload(genotypes[r.species_id]),
       })),
     genes,
+    // The base species (Wildtype): what the Breeder shows when it cannot decide, so the fallback is a named species.
+    base: base ? { id: base.id, name: base.name, dna: dnaPayload(genotypes[base.id] ?? {}) } : null,
   };
 }
 
@@ -136,4 +139,52 @@ export function planSync(scanned, known) {
   }
   for (const k of known) if (!k.removed && !names.has(k.name)) plan.remove.push(k.name);
   return plan;
+}
+
+// ---------- populations (TASK-70.20) ----------
+
+export const ALL = 'all'; // built-in population: everyone not caught by another one, always last
+export const ALL_PRIORITY = 1000000;
+export const DEVICES = ['mobile', 'tablet', 'desktop'];
+const COUNTRY = /^[A-Z]{2}$/;
+
+/**
+ * Validates a population rule: `{ device?: ["mobile", …], country?: ["DE", …] }`; conditions are joined by AND,
+ * values inside one condition by OR. A rule of a population other than `all` must have at least one condition.
+ * Returns the normalised rule (sorted, deduplicated, empty conditions dropped).
+ */
+export function parseRule(rule, { allowEmpty = false } = {}) {
+  if (rule == null) rule = {};
+  if (typeof rule !== 'object' || Array.isArray(rule)) throw bad('rule must be an object');
+  const unknown = Object.keys(rule).filter((k) => k !== 'device' && k !== 'country');
+  if (unknown.length) throw bad(`unknown rule conditions: ${unknown.join(', ')}`);
+  const out = {};
+  for (const [key, valid, norm] of [
+    ['device', (v) => DEVICES.includes(v), (v) => String(v).toLowerCase()],
+    ['country', (v) => COUNTRY.test(v), (v) => String(v).toUpperCase()],
+  ]) {
+    if (rule[key] == null) continue;
+    if (!Array.isArray(rule[key])) throw bad(`rule.${key} must be a list`);
+    const values = [...new Set(rule[key].map(norm))].sort();
+    const wrong = values.filter((v) => !valid(v));
+    if (wrong.length) throw bad(`bad rule.${key} values`, wrong);
+    if (values.length) out[key] = values;
+  }
+  if (!allowEmpty && Object.keys(out).length === 0) throw bad('a population needs a rule: device and/or country');
+  return out;
+}
+
+/** Whether a visitor `{ device, country }` matches a rule. An empty rule matches everybody. */
+export function matchRule(rule, visitor) {
+  return Object.entries(rule ?? {}).every(([k, values]) => values.includes(visitor[k]));
+}
+
+/**
+ * KV `populations`: the order the Breeder tries populations in. Lower priority first, then id; `all` always last.
+ * `rows` are populations from D1 with `rule` as a JSON string.
+ */
+export function populationIndex(rows) {
+  return rows
+    .map((p) => ({ id: p.id, priority: p.id === ALL ? ALL_PRIORITY : p.priority, rule: p.id === ALL ? {} : JSON.parse(p.rule || '{}') }))
+    .sort((a, b) => (a.id === ALL) - (b.id === ALL) || a.priority - b.priority || (a.id < b.id ? -1 : 1));
 }

@@ -42,7 +42,7 @@ export function cumulative(series, days, goal) {
 export async function statsView({ h, api, load, speciesLabel, alleleChip }) {
   const [{ pool, species, byId }, pops] = await Promise.all([load(), api('populations')]);
   if (!pops.length) return [h('div', { class: 'head' }, h('h2', {}, 'Statistics')), h('p', { class: 'muted' }, 'No populations yet.')];
-  if (!pops.some((p) => p.id === state.population)) state.population = pops[0].id;
+  if (!pops.some((p) => p.id === state.population)) state.population = (pops.find((p) => p.id === 'all') ?? pops[0]).id;
   W = window.innerWidth < 600 ? 380 : 560;
   const now = Date.now();
   const q = new URLSearchParams({ population: state.population, from: hourOf(now - (state.days - 1) * DAY).slice(0, 10) + 'T00', to: hourOf(now + 3600e3), group: 'day' });
@@ -58,9 +58,12 @@ export async function statsView({ h, api, load, speciesLabel, alleleChip }) {
   const goal = data.goal;
   const labels = Object.fromEntries(pool.genes.map((g) => [g.name, g.labels]));
   const shares = new Map(population.distribution.filter((d) => d.share_bp > 0).map((d) => [d.species_id, d.share_bp]));
-  const slots = colorSlots(shares.keys(), [...species.map((s) => s.id), ...Object.keys(data.species)]);
-  const name = (id) => (id === 'control' ? 'control' : speciesLabel(byId.get(id) ?? { id }));
-  const color = (id) => (id === 'control' ? 0 : slots.get(id) ?? 0);
+  // The base species (Wildtype) keeps the neutral colour 0; legacy `control` rows (before TASK-70.20) are Wildtype too.
+  const isBase = (id) => id === 'control' || id === 'wildtype' || !!byId.get(id)?.base;
+  const notBase = (ids) => [...ids].filter((id) => !isBase(id));
+  const slots = colorSlots(notBase(shares.keys()), notBase([...species.map((s) => s.id), ...Object.keys(data.species)]));
+  const name = (id) => (id === 'control' ? 'Wildtype (before 70.20)' : speciesLabel(byId.get(id) ?? { id }));
+  const color = (id) => (isBase(id) ? 0 : slots.get(id) ?? 0);
 
   const goals = new Set([goal, 'click:github']);
   for (const m of Object.values(data.species)) for (const k of Object.keys(m)) if (k.startsWith('click:')) goals.add(k);

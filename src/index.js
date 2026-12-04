@@ -5,13 +5,16 @@
 import { authenticate } from './auth.js';
 import { login, logout } from './session.js';
 import {
+  ALL,
   HttpError,
   SLUG,
   completeGenotype,
   orphanAlleles,
   parseDistribution,
   parseGene,
+  parseRule,
   planSync,
+  populationIndex,
   snapshot,
 } from './rules.js';
 
@@ -60,29 +63,42 @@ async function getPopulation(db, id) {
     .prepare('SELECT species_id, share_bp FROM distributions WHERE population_id = ? ORDER BY species_id')
     .bind(id)
     .all();
-  return { ...p, distribution: results };
+  return { ...p, rule: JSON.parse(p.rule || '{}'), distribution: results };
 }
+
+const baseSpecies = (db) => db.prepare('SELECT id, name FROM species WHERE base = 1').first();
 
 // ---------- KV publishing ----------
 
 async function publish(env, populationId) {
   const p = await getPopulation(env.DB, populationId);
-  const [gt, genes, { results: named }] = await Promise.all([
+  const [gt, genes, { results: named }, base] = await Promise.all([
     genotypes(env.DB, { liveOnly: false }),
     liveGenes(env.DB),
     env.DB.prepare("SELECT id, name FROM species WHERE name IS NOT NULL AND name != ''").all(),
+    baseSpecies(env.DB),
   ]);
   const snap = snapshot(p, p.distribution, gt, {
     names: Object.fromEntries(named.map((s) => [s.id, s.name])),
     genes: Object.fromEntries(genes.map((g) => [g.name, g.labels])),
+    base,
   });
   await env.DISTRIBUTIONS.put(`population:${p.id}`, JSON.stringify(snap));
   return snap;
 }
 
+/** KV `populations`: which population a visitor belongs to, in the order the Breeder tries them (TASK-70.20). */
+async function publishIndex(env) {
+  const { results } = await env.DB.prepare('SELECT id, rule, priority FROM populations').all();
+  const index = populationIndex(results);
+  await env.DISTRIBUTIONS.put('populations', JSON.stringify(index));
+  return index;
+}
+
 async function publishAll(env) {
   const { results } = await env.DB.prepare('SELECT id FROM populations').all();
   for (const { id } of results) await publish(env, id);
+  await publishIndex(env);
 }
 
 const history = (db, actor, event, { species_id = null, population_id = null, detail = {} } = {}) =>
@@ -229,6 +245,7 @@ async function extinctSpecies(env, id, actor) {
   const db = env.DB;
   const s = await db.prepare('SELECT * FROM species WHERE id = ? AND extinct_at IS NULL').bind(id).first();
   if (!s) throw new HttpError(404, `no live species ${id}`);
+  if (s.base) throw new HttpError(409, 'the base species (Wildtype) cannot go extinct');
   const { results: used } = await db
     .prepare('SELECT population_id FROM distributions WHERE species_id = ? AND share_bp > 0')
     .bind(id)
@@ -255,20 +272,61 @@ async function speciesHistory(env, id) {
   return ok(results.map((h) => ({ ...h, detail: JSON.parse(h.detail) })));
 }
 
+function parsePriority(priority) {
+  if (!Number.isInteger(priority) || priority < 0 || priority > 999999) {
+    throw new HttpError(400, 'priority must be an integer 0…999999 (lower is tried first)');
+  }
+  return priority;
+}
+
 async function createPopulation(env, request, actor) {
-  const { id, name = '' } = await body(request);
+  const { id, name = '', rule, priority = 100 } = (await body(request)) ?? {};
   if (typeof id !== 'string' || !SLUG.test(id)) throw new HttpError(400, 'id must be a lowercase slug');
   if (await env.DB.prepare('SELECT 1 FROM populations WHERE id = ?').bind(id).first()) {
     throw new HttpError(409, `population ${id} exists`);
   }
+  const parsed = parseRule(rule);
   await env.DB.batch([
-    env.DB.prepare('INSERT INTO populations (id, name) VALUES (?, ?)').bind(id, String(name)),
-    history(env.DB, actor, 'population.created', { population_id: id }),
+    env.DB.prepare('INSERT INTO populations (id, name, rule, priority) VALUES (?, ?, ?, ?)').bind(
+      id,
+      String(name),
+      JSON.stringify(parsed),
+      parsePriority(priority),
+    ),
+    history(env.DB, actor, 'population.created', { population_id: id, detail: { rule: parsed, priority } }),
   ]);
+  await publish(env, id);
+  await publishIndex(env);
   return ok(await getPopulation(env.DB, id), 201);
 }
 
+/** PATCH /api/populations/:id `{ name?, rule?, priority? }`; `all` takes only a name. */
+async function updatePopulation(env, id, request, actor) {
+  const p = await getPopulation(env.DB, id);
+  const b = (await body(request)) ?? {};
+  if (id === ALL && (b.rule !== undefined || b.priority !== undefined)) {
+    throw new HttpError(400, '`all` matches everybody and always comes last; only its name can change');
+  }
+  const next = {
+    name: b.name === undefined ? p.name : String(b.name),
+    rule: b.rule === undefined ? p.rule : parseRule(b.rule),
+    priority: b.priority === undefined ? p.priority : parsePriority(b.priority),
+  };
+  await env.DB.batch([
+    env.DB.prepare('UPDATE populations SET name = ?, rule = ?, priority = ? WHERE id = ?').bind(
+      next.name,
+      JSON.stringify(next.rule),
+      next.priority,
+      id,
+    ),
+    history(env.DB, actor, 'population.updated', { population_id: id, detail: next }),
+  ]);
+  await publishIndex(env);
+  return ok(await getPopulation(env.DB, id));
+}
+
 async function deletePopulation(env, id, actor) {
+  if (id === ALL) throw new HttpError(409, '`all` is built in and cannot be deleted');
   await getPopulation(env.DB, id);
   await env.DB.batch([
     env.DB.prepare('DELETE FROM distributions WHERE population_id = ?').bind(id),
@@ -276,6 +334,7 @@ async function deletePopulation(env, id, actor) {
     history(env.DB, actor, 'population.deleted', { population_id: id }),
   ]);
   await env.DISTRIBUTIONS.delete(`population:${id}`);
+  await publishIndex(env);
   return ok({ deleted: id });
 }
 
@@ -283,6 +342,12 @@ async function setDistribution(env, id, request, actor) {
   const db = env.DB;
   await getPopulation(db, id);
   const rows = parseDistribution(await body(request));
+  if (id === ALL) {
+    const base = await baseSpecies(db);
+    if (base && !rows.some((r) => r.species_id === base.id)) {
+      throw new HttpError(409, 'the base species (Wildtype) always stays in `all`; give it a share of 0 instead');
+    }
+  }
   const live = await genotypes(db);
   const dead = rows.filter((r) => !live[r.species_id]).map((r) => r.species_id);
   if (dead.length) throw new HttpError(400, 'unknown or extinct species', dead);
@@ -347,6 +412,12 @@ async function route(request, env) {
 
   if (res === 'me' && !id && m === 'GET') return ok({ login: actor });
   if (res === 'pool' && !id && m === 'GET') return pool(env);
+  // Republish every snapshot and the populations index, e.g. after a migration (TASK-70.20).
+  if (res === 'publish' && !id && m === 'POST') {
+    await publishAll(env);
+    await history(env.DB, actor, 'publish.all', {}).run();
+    return ok({ published: true });
+  }
   if (res === 'stats' && !id && m === 'GET') return stats(env, url);
   if (res === 'history' && !id && m === 'GET') return allHistory(env, url);
   if (res === 'genes') {
@@ -363,10 +434,15 @@ async function route(request, env) {
     if (id && sub === 'history' && m === 'GET') return speciesHistory(env, id);
   }
   if (res === 'populations') {
-    if (!id && m === 'GET') return ok((await env.DB.prepare('SELECT * FROM populations ORDER BY id').all()).results);
+    if (!id && m === 'GET') {
+      const { results } = await env.DB.prepare('SELECT * FROM populations').all();
+      const order = new Map(populationIndex(results).map((p, i) => [p.id, i]));
+      return ok(results.map((p) => ({ ...p, rule: JSON.parse(p.rule || '{}') })).sort((a, b) => order.get(a.id) - order.get(b.id)));
+    }
     if (!id && m === 'POST') return createPopulation(env, request, actor);
     if (id && !sub && m === 'GET') return ok(await getPopulation(env.DB, id));
     if (id && !sub && m === 'DELETE') return deletePopulation(env, id, actor);
+    if (id && !sub && m === 'PATCH') return updatePopulation(env, id, request, actor);
     if (id && sub === 'distribution' && m === 'PUT') return setDistribution(env, id, request, actor);
     if (id && sub === 'snapshot' && m === 'GET') {
       return ok(JSON.parse((await env.DISTRIBUTIONS.get(`population:${id}`)) ?? 'null'));
